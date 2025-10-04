@@ -73,7 +73,23 @@ impl Activate {
 
         let mise_bin = if cfg!(target_os = "linux") {
             // linux dereferences symlinks, so use argv0 instead
-            PathBuf::from(&*env::ARGV0)
+            let argv0_path = PathBuf::from(&*env::ARGV0);
+            let is_valid_mise_bin = argv0_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|name| name.contains("mise"))
+                .unwrap_or(false);
+            
+            // Fix for issue #3537: When mise is invoked from certain environments like
+            // AppImage, argv0 can point to the parent application rather than mise.
+            // This causes the generated activation script to execute the wrong binary.
+            // Verify argv0 points to mise by checking if the filename contains "mise",
+            // and fall back to current_exe() if not.
+            if is_valid_mise_bin {
+                argv0_path
+            } else {
+                env::MISE_BIN.clone()
+            }
         } else {
             env::MISE_BIN.clone()
         };
